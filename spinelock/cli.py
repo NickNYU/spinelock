@@ -160,6 +160,35 @@ def cmd_lock(args) -> int:
     return 0
 
 
+def cmd_validate(args) -> int:
+    data = load_progress(Path(args.file))
+    errs = validate_data(data)
+    if errs:
+        raise SpineError("; ".join(errs))
+    print(f"OK ({len(data['items'])} scopes valid)")
+    return 0
+
+
+def cmd_discover(args) -> int:
+    prog = Path(args.file)
+    disc = prog.parent / f"{prog.stem.replace('.progress', '')}.discoveries.md"
+    disc.parent.mkdir(parents=True, exist_ok=True)
+    with open(disc, "a", encoding="utf-8") as fh:
+        fh.write(f"- [{now_iso()}] {args.text.strip()}\n")
+    print(f"PARKED discovery in {disc}")
+    return 0
+
+
+def cmd_ui(args) -> int:
+    from .ui import run_cockpit
+
+    root = Path(args.dir).resolve()
+    prog = Path(args.file)
+    if not prog.is_absolute():
+        prog = root / prog
+    return run_cockpit(root=root, progress_file=prog, port=args.port, open_browser=not args.no_browser)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="spinelock", description="OS-level governance for coding agents")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -194,6 +223,22 @@ def build_parser() -> argparse.ArgumentParser:
     s_lock.add_argument("--dir", default=".")
     s_lock.add_argument("--reason", default="")
     s_lock.set_defaults(func=cmd_lock)
+
+    s_val = sub.add_parser("validate")
+    s_val.add_argument("file")
+    s_val.set_defaults(func=cmd_validate)
+
+    s_disc = sub.add_parser("discover")
+    s_disc.add_argument("file")
+    s_disc.add_argument("text")
+    s_disc.set_defaults(func=cmd_discover)
+
+    s_ui = sub.add_parser("ui")
+    s_ui.add_argument("--dir", default=".")
+    s_ui.add_argument("--file", default="tasks/current.progress.json")
+    s_ui.add_argument("--port", type=int, default=8765)
+    s_ui.add_argument("--no-browser", action="store_true")
+    s_ui.set_defaults(func=cmd_ui)
     return p
 
 

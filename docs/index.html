@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpineLock — OS-Level Guardrails for AI Coding Agents</title>
+  <meta name="description" content="Stop Claude Code, Cursor, and Codex from rewriting your roadmap or closing unfinished tasks. OS-level uchg file locks and an atomic scope state machine." />
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: #111726;
+      --border: #24314a;
+      --text: #eef3fb;
+      --muted: #93a4bf;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #22c55e;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at 50% -10%, #15223d 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 0 22px; }
+    nav {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 0; border-bottom: 1px solid rgba(36, 49, 74, 0.7);
+    }
+    .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .nav-links { display: flex; gap: 18px; align-items: center; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
+    .nav-links a:hover { color: var(--text); }
+    .hero { text-align: center; padding: 72px 0 48px; }
+    .pill {
+      display: inline-block; font-family: var(--mono); font-size: 12px;
+      padding: 5px 12px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3); margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(34px, 5vw, 54px);
+      line-height: 1.1; letter-spacing: -0.03em; margin: 0 auto 18px; max-width: 820px;
+    }
+    .lead { font-size: 18px; color: var(--muted); max-width: 650px; margin: 0 auto 30px; }
+    .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 13px 24px; border-radius: 10px; font-weight: 700; font-size: 15px;
+      text-decoration: none; transition: transform 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #060b14; }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .terminal {
+      margin: 44px auto 0; max-width: 780px; text-align: left;
+      background: #06090f; border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    }
+    .term-bar { display: flex; gap: 7px; padding: 11px 14px; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+    .term-body { padding: 18px 20px; font-family: var(--mono); font-size: 13px; line-height: 1.7; overflow-x: auto; }
+    .cmd { color: var(--accent); }
+    .err { color: var(--red); }
+    .ok { color: var(--green); }
+    .dim { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 64px 0; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .pricing { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 780px; margin: 40px auto 72px; }
+    @media (max-width: 740px) { .pricing { grid-template-columns: 1fr; } }
+    .price-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+    .price-card.featured {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, rgba(56,189,248,0.08), var(--surface) 45%);
+    }
+    .price { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; margin: 8px 0; }
+    .price span { font-size: 14px; font-weight: 500; color: var(--muted); }
+    ul { list-style: none; padding: 0; margin: 18px 0 24px; }
+    li { padding: 6px 0; font-size: 14px; color: var(--muted); }
+    li::before { content: "✓ "; color: var(--green); font-weight: 700; }
+    footer { text-align: center; padding: 32px 0 48px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    .thanks {
+      display: none; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #bbf7d0; padding: 14px 18px; border-radius: 10px; margin: 20px auto 0; max-width: 640px; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <div class="logo"><span class="logo-dot"></span> SpineLock</div>
+      <div class="nav-links">
+        <a href="#features">How it works</a>
+        <a href="#pricing">Pricing</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="pill">MIT Open-Source CLI · 100% Local · Zero Dependencies</div>
+      <h1>Stop AI coding agents from rewriting your roadmap.</h1>
+      <p class="lead">
+        SpineLock puts OS-level immutable file locks (<code>chflags uchg</code>) and an atomic parent/child scope state machine in front of Claude Code, Cursor, and Codex.
+      </p>
+      <div class="cta-row">
+        <a id="buyHeroBtn" class="btn btn-primary" href="#pricing">Get SpineLock Pro — $49 lifetime</a>
+        <a class="btn btn-secondary" href="#pricing">Install Free MIT CLI</a>
+      </div>
+      <div id="thanksBanner" class="thanks">
+        Thank you for purchasing SpineLock Pro! Your license key has been emailed. Run <code>spinelock ui --dir .</code> to launch your local Cockpit.
+      </div>
+
+      <div class="terminal">
+        <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div class="term-body">
+          <div class="dim"># 1. Lock governance files at the macOS kernel level</div>
+          <div><span class="cmd">$</span> spinelock guard lock</div>
+          <div class="ok">LOCKED    CLAUDE.md</div>
+          <div class="ok">LOCKED    docs/roadmap.md</div>
+          <div class="dim"># Agent tries to quietly edit roadmap.md:</div>
+          <div class="err">zsh: operation not permitted: docs/roadmap.md</div>
+          <br />
+          <div class="dim"># 2. Agent tries to close parent task while child subtask is still open</div>
+          <div><span class="cmd">$</span> spinelock close tasks/current.progress.json release-v1 --status pass --evidence "ok"</div>
+          <div class="err">spinelock: REJECTED: release-v1: open child scopes must close first: fix-auth</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="grid">
+      <div class="card">
+        <h3>OS-Level Immutable Locks</h3>
+        <p>Prompts are polite suggestions. SpineLock uses macOS <code>uchg</code> flags so agents physically cannot overwrite <code>CLAUDE.md</code> or <code>roadmap.md</code> without a logged <code>--reason</code>.</p>
+      </div>
+      <div class="card">
+        <h3>Strict Scope State Machine</h3>
+        <p>Atomic <code>flock</code> JSON store enforces child-before-parent completion, mandatory <code>--evidence</code> on pass, <code>--serves</code> lineage, and a 1200-byte context cap.</p>
+      </div>
+      <div class="card">
+        <h3>Local Pro Cockpit UI</h3>
+        <p>Run <code>spinelock ui</code> for a live browser dashboard of your scope tree, lock badges, one-click audited unlock, and governance change history—zero cloud data.</p>
+      </div>
+    </section>
+
+    <section id="pricing" class="pricing">
+      <div class="price-card">
+        <h3>SpineLock CLI</h3>
+        <div class="price">$0 <span>MIT open source</span></div>
+        <ul>
+          <li>Atomic parent/child scope CLI</li>
+          <li>macOS <code>chflags uchg</code> file guard</li>
+          <li>Discovery parking lot &amp; validator</li>
+          <li>Zero external dependencies</li>
+        </ul>
+        <a id="githubBtn" class="btn btn-secondary" style="width:100%;justify-content:center;" href="#features">Install via pip</a>
+      </div>
+      <div class="price-card featured">
+        <h3>SpineLock Pro Cockpit</h3>
+        <div class="price">$49 <span>one-time · lifetime</span></div>
+        <ul>
+          <li>Everything in the MIT CLI</li>
+          <li>Local Mission Control web UI (<code>spinelock ui</code>)</li>
+          <li>One-click audited Lock / Unlock controls</li>
+          <li>Instant license key + all v1.x updates</li>
+        </ul>
+        <a id="buyCardBtn" class="btn btn-primary" style="width:100%;justify-content:center;" href="#pricing">Buy Lifetime License — $49</a>
+      </div>
+    </section>
+
+    <footer>
+      SpineLock · Use code <strong>PRODUCTHUNT</strong> for 20% off during launch week.
+    </footer>
+  </div>
+
+  <script>
+    // Set your Polar Checkout Link URL here before enabling GitHub Pages:
+    const CHECKOUT_URL = "";
+    if (CHECKOUT_URL) {
+      document.getElementById("buyHeroBtn").href = CHECKOUT_URL;
+      document.getElementById("buyCardBtn").href = CHECKOUT_URL;
+    }
+    if (new URLSearchParams(window.location.search).get("purchased") === "1") {
+      document.getElementById("thanksBanner").style.display = "block";
+    }
+  </script>
+</body>
+</html>
