@@ -3,193 +3,623 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SpineLock — OS-Level Guardrails for AI Coding Agents</title>
+  <title>SpineLock — OS-level guardrails for AI coding agents on your Mac</title>
   <meta name="description" content="Stop Claude Code, Cursor, and Codex from rewriting your roadmap or closing unfinished tasks. OS-level uchg file locks and an atomic scope state machine." />
   <style>
     :root {
-      --bg: #080b12;
-      --surface: #111726;
-      --border: #24314a;
-      --text: #eef3fb;
-      --muted: #93a4bf;
-      --accent: #38bdf8;
-      --accent-2: #818cf8;
-      --green: #22c55e;
-      --red: #f87171;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg: #faf9f6;
+      --bg-soft: #f3f1ec;
+      --surface: #ffffff;
+      --border: #e5e2da;
+      --border-strong: #d4d0c5;
+      --ink: #18181b;
+      --muted: #57534e;
+      --subtle: #78716c;
+      --green: #15803d;
+      --green-bg: #ecfdf5;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --radius: 14px;
+      --shadow: 0 18px 48px rgba(24, 24, 27, 0.08), 0 2px 8px rgba(24, 24, 27, 0.04);
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       font-family: var(--sans);
-      background: radial-gradient(circle at 50% -10%, #15223d 0%, var(--bg) 55%);
-      color: var(--text);
-      line-height: 1.6;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 1020px; margin: 0 auto; padding: 0 22px; }
-    nav {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 20px 0; border-bottom: 1px solid rgba(36, 49, 74, 0.7);
+    a { color: inherit; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+    nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; text-decoration: none; }
+    .brand-mark {
+      width: 24px; height: 24px; border-radius: 7px; background: var(--ink); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; font-weight: 700;
     }
-    .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
-    .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
-    .nav-links { display: flex; gap: 18px; align-items: center; font-size: 14px; }
-    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
-    .nav-links a:hover { color: var(--text); }
-    .hero { text-align: center; padding: 72px 0 48px; }
-    .pill {
-      display: inline-block; font-family: var(--mono); font-size: 12px;
-      padding: 5px 12px; border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12); color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.3); margin-bottom: 18px;
-    }
-    h1 {
-      font-size: clamp(34px, 5vw, 54px);
-      line-height: 1.1; letter-spacing: -0.03em; margin: 0 auto 18px; max-width: 820px;
-    }
-    .lead { font-size: 18px; color: var(--muted); max-width: 650px; margin: 0 auto 30px; }
-    .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .nav-links { display: flex; gap: 22px; align-items: center; font-size: 14px; color: var(--muted); }
+    .nav-links a { text-decoration: none; font-weight: 500; }
+    .nav-links a:hover { color: var(--ink); }
+
+    .hero { text-align: center; padding: 54px 0 36px; }
+    h1 { font-size: clamp(36px, 5.2vw, 56px); line-height: 1.07; letter-spacing: -0.035em; font-weight: 750; margin: 0 auto 16px; max-width: 780px; }
+    .lead { font-size: 19px; color: var(--muted); max-width: 600px; margin: 0 auto 28px; line-height: 1.5; }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
     .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 13px 24px; border-radius: 10px; font-weight: 700; font-size: 15px;
-      text-decoration: none; transition: transform 0.12s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; font-size: 15px; font-weight: 600;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: transform 0.12s ease, background 0.12s ease;
     }
     .btn:hover { transform: translateY(-1px); }
-    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #060b14; }
-    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
-    .terminal {
-      margin: 44px auto 0; max-width: 780px; text-align: left;
-      background: #06090f; border: 1px solid var(--border); border-radius: 14px;
-      overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.5);
-    }
-    .term-bar { display: flex; gap: 7px; padding: 11px 14px; background: var(--surface); border-bottom: 1px solid var(--border); }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
-    .term-body { padding: 18px 20px; font-family: var(--mono); font-size: 13px; line-height: 1.7; overflow-x: auto; }
-    .cmd { color: var(--accent); }
-    .err { color: var(--red); }
-    .ok { color: var(--green); }
-    .dim { color: var(--muted); }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 64px 0; }
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
-    .card h3 { margin: 0 0 8px; font-size: 17px; }
-    .card p { margin: 0; color: var(--muted); font-size: 14px; }
-    .pricing { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 780px; margin: 40px auto 72px; }
-    @media (max-width: 740px) { .pricing { grid-template-columns: 1fr; } }
-    .price-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
-    .price-card.featured {
-      border-color: var(--accent);
-      background: linear-gradient(180deg, rgba(56,189,248,0.08), var(--surface) 45%);
-    }
-    .price { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; margin: 8px 0; }
-    .price span { font-size: 14px; font-weight: 500; color: var(--muted); }
-    ul { list-style: none; padding: 0; margin: 18px 0 24px; }
-    li { padding: 6px 0; font-size: 14px; color: var(--muted); }
-    li::before { content: "✓ "; color: var(--green); font-weight: 700; }
-    footer { text-align: center; padding: 32px 0 48px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    .btn-primary { background: var(--ink); color: #fff; }
+    .btn-primary:hover { background: #27272a; }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--bg-soft); }
+    .sub-trust { margin-top: 14px; font-size: 13px; color: var(--subtle); }
     .thanks {
-      display: none; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4);
-      color: #bbf7d0; padding: 14px 18px; border-radius: 10px; margin: 20px auto 0; max-width: 640px; font-size: 14px;
+      display: none; margin: 20px auto 0; max-width: 600px; padding: 12px 16px; border-radius: 10px;
+      background: var(--green-bg); border: 1px solid #bbf7d0; color: var(--green); font-size: 14px;
+    }
+
+    .mac-window {
+      margin: 34px auto 0; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; text-align: left;
+    }
+    .mac-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 16px; background: #f6f5f2; border-bottom: 1px solid var(--border);
+    }
+    .dots { display: flex; gap: 7px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #ff5f57; }
+    .dot.y { background: #febc2e; }
+    .dot.g { background: #28c840; }
+    .mac-title { font-size: 12px; font-weight: 600; color: var(--muted); font-family: var(--mono); }
+    .mac-body { display: grid; grid-template-columns: 210px 1fr; min-height: 410px; }
+    @media (max-width: 780px) { .mac-body { grid-template-columns: 1fr; } }
+    .sidebar {
+      background: #faf9f6; border-right: 1px solid var(--border); padding: 14px 10px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    @media (max-width: 780px) {
+      .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    .side-btn {
+      display: flex; justify-content: space-between; align-items: center; width: 100%;
+      border: none; background: transparent; padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; text-align: left;
+    }
+    .side-btn:hover { background: #eeece6; color: var(--ink); }
+    .side-btn.active { background: #e8e5dd; color: var(--ink); font-weight: 600; }
+    .count {
+      font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(24,24,27,0.07); color: var(--muted);
+    }
+    .app-pane { padding: 20px 22px; }
+    .pane-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .pane-title { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+    .pane-sub { font-size: 12.5px; color: var(--subtle); margin-top: 2px; }
+    .stat-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 600px) { .stat-strip { grid-template-columns: 1fr; } }
+    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .stat-label { font-size: 11px; color: var(--subtle); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+    .toast { display: none; padding: 9px 12px; border-radius: 8px; font-family: var(--mono); font-size: 12px; margin-bottom: 12px; }
+    .toast.err { display: block; background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; }
+    .toast.ok { display: block; background: var(--green-bg); color: var(--green); border: 1px solid #bbf7d0; }
+    .scope-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface); margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .scope-row.child { margin-left: 22px; background: var(--bg); }
+    .scope-id { font-family: var(--mono); font-weight: 700; font-size: 13px; }
+    .scope-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .scope-meta { font-family: var(--mono); font-size: 11px; color: var(--subtle); margin-top: 3px; }
+    .pill { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+    .pill.open { background: var(--amber-bg); color: var(--amber); border: 1px solid #fde68a; }
+    .pill.pass { background: var(--green-bg); color: var(--green); border: 1px solid #bbf7d0; }
+    .pill.locked { background: var(--green-bg); color: var(--green); border: 1px solid #bbf7d0; }
+    .pill.unlocked { background: var(--amber-bg); color: var(--amber); border: 1px solid #fde68a; }
+    .mini-btn {
+      font-family: var(--sans); font-size: 12px; font-weight: 600; padding: 5px 10px;
+      border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); cursor: pointer;
+    }
+    .mini-btn:hover { background: var(--bg-soft); }
+    .mini-btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .mini-btn.dark:hover { background: #27272a; }
+    .audit-box {
+      font-family: var(--mono); font-size: 12px; background: #18181b; color: #e4e4e7;
+      border-radius: 10px; padding: 14px; line-height: 1.65; overflow-x: auto; white-space: pre-wrap;
+    }
+    .demo-caption { margin-top: 12px; text-align: center; font-size: 13px; color: var(--subtle); }
+    .works-with {
+      margin: 28px auto 0; padding: 14px 18px; background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: 12px; text-align: center; font-size: 13.5px; color: var(--muted);
+    }
+    .works-with strong { color: var(--ink); }
+
+    section.block { padding: 72px 0 0; }
+    .sec-head { max-width: 620px; margin-bottom: 28px; }
+    .sec-head.center { margin: 0 auto 32px; text-align: center; }
+    h2 { font-size: clamp(26px, 3.6vw, 36px); line-height: 1.15; letter-spacing: -0.03em; margin: 0 0 10px; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 16px; }
+
+    .split { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: center; }
+    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .code-box {
+      position: relative; background: #18181b; color: #f4f4f5; border-radius: 12px;
+      padding: 16px 18px; font-family: var(--mono); font-size: 13px; line-height: 1.65; overflow-x: auto;
+    }
+    .copy-btn {
+      position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.12); color: #fff;
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.2); }
+
+    .pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    @media (max-width: 820px) { .pillars { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 500px) { .pillars { grid-template-columns: 1fr; } }
+    .pillar h3 { margin: 0 0 6px; font-size: 15px; }
+    .pillar p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+    .promo-banner {
+      max-width: 780px; margin: 0 auto 20px; padding: 12px 16px; border-radius: 10px;
+      background: var(--amber-bg); border: 1px solid #fde68a; color: var(--amber);
+      text-align: center; font-size: 14px; font-weight: 600;
+    }
+    .pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 780px; margin: 0 auto; }
+    @media (max-width: 720px) { .pricing-grid { grid-template-columns: 1fr; } }
+    .price-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 28px; display: flex; flex-direction: column;
+    }
+    .price-card.featured { border: 2px solid var(--ink); box-shadow: var(--shadow); }
+    .pick {
+      display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; background: var(--ink); color: #fff; padding: 3px 9px;
+      border-radius: 999px; margin-bottom: 10px; align-self: flex-start;
+    }
+    .price-row { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 4px; }
+    .was { font-size: 18px; color: var(--subtle); text-decoration: line-through; }
+    .now { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; }
+    .per { font-size: 14px; color: var(--muted); }
+    .code-chip {
+      display: inline-flex; align-items: center; gap: 8px; background: var(--bg-soft);
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 5px 10px;
+      font-family: var(--mono); font-size: 12px; margin: 8px 0 14px; align-self: flex-start;
+    }
+    .price-card ul { list-style: none; padding: 0; margin: 12px 0 24px; flex: 1; }
+    .price-card li { padding: 6px 0; font-size: 14px; color: var(--muted); }
+    .price-card li::before { content: "✓ "; color: var(--green); font-weight: 700; }
+
+    .faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 740px) { .faq-grid { grid-template-columns: 1fr; } }
+    .faq-item h3 { margin: 0 0 6px; font-size: 15.5px; }
+    .faq-item p { margin: 0; font-size: 14px; color: var(--muted); }
+
+    footer {
+      margin-top: 84px; padding: 36px 0 56px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 16px; font-size: 13.5px; color: var(--subtle);
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <nav>
-      <div class="logo"><span class="logo-dot"></span> SpineLock</div>
+      <a class="brand" href="#">
+        <span class="brand-mark">SL</span>
+        SpineLock
+      </a>
       <div class="nav-links">
-        <a href="#features">How it works</a>
+        <a href="#demo">The app</a>
+        <a href="#setup">Setup</a>
         <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a id="navGithub" href="#setup">GitHub</a>
       </div>
     </nav>
 
     <section class="hero">
-      <div class="pill">MIT Open-Source CLI · 100% Local · Zero Dependencies</div>
-      <h1>Stop AI coding agents from rewriting your roadmap.</h1>
+      <h1>OS-level guardrails for your AI coding agents</h1>
       <p class="lead">
-        SpineLock puts OS-level immutable file locks (<code>chflags uchg</code>) and an atomic parent/child scope state machine in front of Claude Code, Cursor, and Codex.
+        Stop Claude Code, Cursor, and Codex from quietly rewriting your roadmap or closing parent tasks with unfinished subtasks. Runs 100% locally on your Mac.
       </p>
       <div class="cta-row">
-        <a id="buyHeroBtn" class="btn btn-primary" href="#pricing">Get SpineLock Pro — $49 lifetime</a>
-        <a class="btn btn-secondary" href="#pricing">Install Free MIT CLI</a>
+        <a id="heroBuyBtn" class="btn btn-primary" href="#pricing">Get Pro Cockpit — $39 launch price</a>
+        <a id="heroGithubBtn" class="btn btn-secondary" href="#setup">Install Free MIT CLI</a>
       </div>
+      <div class="sub-trust">MIT open-source CLI · Zero cloud · Pay once, no subscription</div>
       <div id="thanksBanner" class="thanks">
         Thank you for purchasing SpineLock Pro! Your license key has been emailed. Run <code>spinelock ui --dir .</code> to launch your local Cockpit.
       </div>
 
-      <div class="terminal">
-        <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-        <div class="term-body">
-          <div class="dim"># 1. Lock governance files at the macOS kernel level</div>
-          <div><span class="cmd">$</span> spinelock guard lock</div>
-          <div class="ok">LOCKED    CLAUDE.md</div>
-          <div class="ok">LOCKED    docs/roadmap.md</div>
-          <div class="dim"># Agent tries to quietly edit roadmap.md:</div>
-          <div class="err">zsh: operation not permitted: docs/roadmap.md</div>
-          <br />
-          <div class="dim"># 2. Agent tries to close parent task while child subtask is still open</div>
-          <div><span class="cmd">$</span> spinelock close tasks/current.progress.json release-v1 --status pass --evidence "ok"</div>
-          <div class="err">spinelock: REJECTED: release-v1: open child scopes must close first: fix-auth</div>
+      <div id="demo" class="mac-window">
+        <div class="mac-bar">
+          <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+          <div class="mac-title">SpineLock Pro Cockpit — ~/projects/acme-api</div>
+          <div class="mac-title" id="barStatus">3 files locked</div>
+        </div>
+        <div class="mac-body">
+          <div class="sidebar">
+            <button class="side-btn active" onclick="switchTab('scopes', this)">Scopes <span class="count" id="openCount">2</span></button>
+            <button class="side-btn" onclick="switchTab('locks', this)">OS File Guard <span class="count" id="lockCount">3</span></button>
+            <button class="side-btn" onclick="switchTab('audit', this)">Audit Log <span class="count" id="auditCount">2</span></button>
+          </div>
+          <div class="app-pane">
+            <div id="demoToast" class="toast"></div>
+            <div id="paneScopes"></div>
+            <div id="paneLocks" style="display:none;"></div>
+            <div id="paneAudit" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-caption">
+        SpineLock Pro Cockpit, working on sample data. Try closing <code>release-v1</code> before its child finishes, or toggle an OS file lock.
+      </div>
+
+      <div class="works-with">
+        Works with <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Gemini CLI</strong>, and <strong>VS Code</strong> · Pure Python 3.10+ · Zero external dependencies
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="split">
+        <div>
+          <div class="sec-head" style="margin-bottom:16px;">
+            <h2>Prompts are suggestions. <code>uchg</code> is a wall.</h2>
+            <p>
+              Asking an agent "please don't modify CLAUDE.md or docs/roadmap.md" fails on long sessions. SpineLock sets macOS kernel immutable flags (<code>chflags uchg</code>) so any unauthorized write hits <code>Operation not permitted</code>.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-secondary" onclick="simulateAgentEdit()">Simulate agent edit on roadmap.md</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="audit-box" id="simTerminal">$ spinelock guard status
+LOCKED    CLAUDE.md
+LOCKED    docs/roadmap.md
+LOCKED    docs/architecture.md
+
+$ # Click "Simulate agent edit" to test kernel protection</div>
         </div>
       </div>
     </section>
 
-    <section id="features" class="grid">
-      <div class="card">
-        <h3>OS-Level Immutable Locks</h3>
-        <p>Prompts are polite suggestions. SpineLock uses macOS <code>uchg</code> flags so agents physically cannot overwrite <code>CLAUDE.md</code> or <code>roadmap.md</code> without a logged <code>--reason</code>.</p>
+    <section id="setup" class="block">
+      <div class="sec-head">
+        <h2>One step to put your agent on rails</h2>
+        <p>Install the MIT CLI once, initialize your repo, and lock your governance files.</p>
       </div>
-      <div class="card">
-        <h3>Strict Scope State Machine</h3>
-        <p>Atomic <code>flock</code> JSON store enforces child-before-parent completion, mandatory <code>--evidence</code> on pass, <code>--serves</code> lineage, and a 1200-byte context cap.</p>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showSetup('cli', this)">Quick Start (CLI)</button>
+        <button class="tab-btn" onclick="showSetup('claude', this)">Claude Code</button>
+        <button class="tab-btn" onclick="showSetup('cursor', this)">Cursor / Codex</button>
       </div>
-      <div class="card">
-        <h3>Local Pro Cockpit UI</h3>
-        <p>Run <code>spinelock ui</code> for a live browser dashboard of your scope tree, lock badges, one-click audited unlock, and governance change history—zero cloud data.</p>
+      <div class="code-box">
+        <button class="copy-btn" onclick="copySetup()">Copy</button>
+        <pre id="setupCode" style="margin:0;white-space:pre-wrap;"></pre>
       </div>
     </section>
 
-    <section id="pricing" class="pricing">
-      <div class="price-card">
-        <h3>SpineLock CLI</h3>
-        <div class="price">$0 <span>MIT open source</span></div>
-        <ul>
-          <li>Atomic parent/child scope CLI</li>
-          <li>macOS <code>chflags uchg</code> file guard</li>
-          <li>Discovery parking lot &amp; validator</li>
-          <li>Zero external dependencies</li>
-        </ul>
-        <a id="githubBtn" class="btn btn-secondary" style="width:100%;justify-content:center;" href="#features">Install via pip</a>
+    <section class="block">
+      <div class="sec-head">
+        <h2>Yours, and only on your Mac</h2>
+        <p>No SaaS wrapper, no telemetry, no account required for the CLI. Your code and task state stay in plain JSON and Markdown inside your repo.</p>
       </div>
-      <div class="price-card featured">
-        <h3>SpineLock Pro Cockpit</h3>
-        <div class="price">$49 <span>one-time · lifetime</span></div>
-        <ul>
-          <li>Everything in the MIT CLI</li>
-          <li>Local Mission Control web UI (<code>spinelock ui</code>)</li>
-          <li>One-click audited Lock / Unlock controls</li>
-          <li>Instant license key + all v1.x updates</li>
-        </ul>
-        <a id="buyCardBtn" class="btn btn-primary" style="width:100%;justify-content:center;" href="#pricing">Buy Lifetime License — $49</a>
+      <div class="pillars">
+        <div class="card pillar">
+          <h3>No subscription</h3>
+          <p>Pay once for the Pro Cockpit. Nothing renews and nothing is charged again.</p>
+        </div>
+        <div class="card pillar">
+          <h3>No cloud</h3>
+          <p>Everything runs locally on <code>127.0.0.1</code> and your local filesystem.</p>
+        </div>
+        <div class="card pillar">
+          <h3>No tracking</h3>
+          <p>Zero analytics, zero crash telemetry, zero external Python packages.</p>
+        </div>
+        <div class="card pillar">
+          <h3>Never locked in</h3>
+          <p>The core CLI is MIT open source and stores state in readable JSON and Markdown.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing" class="block">
+      <div class="sec-head center">
+        <h2>Pay once, no subscription</h2>
+        <p>Use the MIT CLI free forever, or unlock the local Pro Cockpit with a one-time lifetime license.</p>
+      </div>
+      <div class="promo-banner">
+        Product Hunt launch week: 20% off Pro Cockpit — use code <strong>PRODUCTHUNT</strong> at checkout
+      </div>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <h3 style="margin:0;font-size:20px;">SpineLock CLI</h3>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:14px;">Everything you need in the terminal, MIT licensed.</p>
+          <div class="price-row">
+            <span class="now">$0</span>
+            <span class="per">forever</span>
+          </div>
+          <ul>
+            <li>Atomic <code>flock</code> parent/child scope CLI</li>
+            <li>macOS <code>chflags uchg</code> immutable file guard</li>
+            <li>Mandatory <code>--evidence</code> &amp; <code>--serves</code> gates</li>
+            <li>Discovery parking lot &amp; 1200-byte context cap</li>
+          </ul>
+          <a id="priceGithubBtn" class="btn btn-secondary" href="#setup">Install from GitHub</a>
+        </div>
+
+        <div class="price-card featured">
+          <span class="pick">Our pick</span>
+          <h3 style="margin:0;font-size:20px;">SpineLock Pro Cockpit</h3>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:14px;">Local Mission Control web UI + lifetime updates.</p>
+          <div class="price-row">
+            <span class="was">$49</span>
+            <span class="now">$39</span>
+            <span class="per">once</span>
+          </div>
+          <div class="code-chip">
+            <span>Code: <strong>PRODUCTHUNT</strong></span>
+            <button class="mini-btn" style="padding:2px 8px;" onclick="copyPromo(this)">Copy</button>
+          </div>
+          <ul>
+            <li>Everything in the MIT CLI</li>
+            <li>Local Mission Control UI (<code>spinelock ui</code>)</li>
+            <li>One-click audited Lock / Unlock toggles</li>
+            <li>Instant license key · all v1.x updates</li>
+          </ul>
+          <a id="priceBuyBtn" class="btn btn-primary" href="#pricing">Buy Lifetime License</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="block">
+      <div class="sec-head">
+        <h2>Straight answers</h2>
+      </div>
+      <div class="faq-grid">
+        <div class="faq-item">
+          <h3>Is any of my code or roadmap uploaded?</h3>
+          <p>No. SpineLock runs 100% locally on your machine with zero external Python dependencies and binds the Cockpit strictly to <code>127.0.0.1</code>.</p>
+        </div>
+        <div class="faq-item">
+          <h3>How does the OS file lock actually stop agents?</h3>
+          <p>On macOS, <code>spinelock guard lock</code> applies the BSD user-immutable flag (<code>chflags uchg</code>). Even if an agent runs shell commands, writes fail with <code>Operation not permitted</code> until unlocked with an audited <code>--reason</code>.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Which AI coding agents does it work with?</h3>
+          <p>Claude Code, Cursor, Codex, Gemini CLI, and any agent that runs shell commands or reads <code>CLAUDE.md</code> / <code>AGENTS.md</code>.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Can I start with the free CLI first?</h3>
+          <p>Yes. The full CLI is MIT open source. Upgrade to Pro Cockpit whenever you want the visual scope tree, one-click lock controls, and live audit viewer.</p>
+        </div>
       </div>
     </section>
 
     <footer>
-      SpineLock · Use code <strong>PRODUCTHUNT</strong> for 20% off during launch week.
+      <div><strong>SpineLock</strong> · Local governance for AI coding agents</div>
+      <div>MIT Open-Source CLI · Built for macOS &amp; Python 3.10+</div>
     </footer>
   </div>
 
   <script>
-    // Set your Polar Checkout Link URL here before enabling GitHub Pages:
     const CHECKOUT_URL = "https://buy.polar.sh/polar_cl_uK2O7cmqU2htTtXYR6IXpSGDpojz3kpgWxwKF0aUoWN";
+    const GITHUB_URL = "";
+
     if (CHECKOUT_URL) {
-      document.getElementById("buyHeroBtn").href = CHECKOUT_URL;
-      document.getElementById("buyCardBtn").href = CHECKOUT_URL;
+      document.getElementById("heroBuyBtn").href = CHECKOUT_URL;
+      document.getElementById("priceBuyBtn").href = CHECKOUT_URL;
+    }
+    if (GITHUB_URL) {
+      document.getElementById("navGithub").href = GITHUB_URL;
+      document.getElementById("heroGithubBtn").href = GITHUB_URL;
+      document.getElementById("priceGithubBtn").href = GITHUB_URL;
     }
     if (new URLSearchParams(window.location.search).get("purchased") === "1") {
       document.getElementById("thanksBanner").style.display = "block";
     }
+
+    const state = {
+      scopes: [
+        { id: "release-v1", parent: "root", cond: "Ship v1 billing API with green integration suite", status: "in_progress", evidence: "", serves: "" },
+        { id: "fix-auth", parent: "release-v1", cond: "Fix JWT refresh race condition under concurrent requests", status: "in_progress", evidence: "", serves: "" },
+        { id: "schema-v2", parent: "release-v1", cond: "Add idempotency key index to invoices table", status: "pass", evidence: "pytest tests/test_schema.py: 18 passed", serves: "Prevents duplicate webhook charges in release-v1" }
+      ],
+      locks: [
+        { file: "CLAUDE.md", locked: true },
+        { file: "docs/roadmap.md", locked: true },
+        { file: "docs/architecture.md", locked: true }
+      ],
+      audit: [
+        "2026-12-14T09:12:04+08:00 LOCK CLAUDE.md",
+        "2026-12-14T09:12:04+08:00 LOCK docs/roadmap.md"
+      ]
+    };
+
+    function showToast(msg, kind) {
+      const el = document.getElementById("demoToast");
+      el.className = "toast " + kind;
+      el.textContent = msg;
+    }
+
+    function renderDemo() {
+      const openScopes = state.scopes.filter(s => s.status !== "pass");
+      const lockedCount = state.locks.filter(l => l.locked).length;
+      document.getElementById("openCount").textContent = openScopes.length;
+      document.getElementById("lockCount").textContent = lockedCount;
+      document.getElementById("auditCount").textContent = state.audit.length;
+      document.getElementById("barStatus").textContent = `${lockedCount} of ${state.locks.length} files locked`;
+
+      document.getElementById("paneScopes").innerHTML = `
+        <div class="pane-head">
+          <div>
+            <h3 class="pane-title">Scope State Machine</h3>
+            <div class="pane-sub">Child scopes must close with --evidence and --serves before their parent can close.</div>
+          </div>
+          <button class="mini-btn" onclick="resetDemo()">Reset sample</button>
+        </div>
+        <div class="stat-strip">
+          <div class="stat-box"><div class="stat-label">Open scopes</div><div class="stat-val">${openScopes.length}</div></div>
+          <div class="stat-box"><div class="stat-label">Verified pass</div><div class="stat-val">${state.scopes.length - openScopes.length}</div></div>
+          <div class="stat-box"><div class="stat-label">OS locks active</div><div class="stat-val">${lockedCount}/${state.locks.length}</div></div>
+        </div>
+        ${state.scopes.map(s => `
+          <div class="scope-row ${s.parent !== 'root' ? 'child' : ''}">
+            <div>
+              <div class="scope-id">${s.parent} → ${s.id}</div>
+              <div class="scope-desc">${s.cond}</div>
+              ${s.evidence ? `<div class="scope-meta">evidence: ${s.evidence}${s.serves ? ' · serves: ' + s.serves : ''}</div>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="pill ${s.status === 'pass' ? 'pass' : 'open'}">${s.status}</span>
+              ${s.status !== 'pass' ? `<button class="mini-btn dark" onclick="tryClose('${s.id}')">Close</button>` : ''}
+            </div>
+          </div>
+        `).join("")}
+      `;
+
+      document.getElementById("paneLocks").innerHTML = `
+        <div class="pane-head">
+          <div>
+            <h3 class="pane-title">OS Immutable File Guard (uchg)</h3>
+            <div class="pane-sub">Locked files cannot be edited by coding agents without an audited unlock reason.</div>
+          </div>
+        </div>
+        ${state.locks.map(l => `
+          <div class="scope-row">
+            <div class="scope-id">${l.file}</div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="pill ${l.locked ? 'locked' : 'unlocked'}">${l.locked ? 'LOCKED (uchg)' : 'UNLOCKED'}</span>
+              <button class="mini-btn" onclick="toggleLock('${l.file}')">${l.locked ? 'Unlock' : 'Lock'}</button>
+            </div>
+          </div>
+        `).join("")}
+      `;
+
+      document.getElementById("paneAudit").innerHTML = `
+        <div class="pane-head">
+          <div>
+            <h3 class="pane-title">Governance Audit Trail</h3>
+            <div class="pane-sub">Every lock and unlock event appended to tasks/plan-changes.log</div>
+          </div>
+        </div>
+        <div class="audit-box">${state.audit.join("\n")}</div>
+      `;
+    }
+
+    function tryClose(id) {
+      const target = state.scopes.find(s => s.id === id);
+      const openKids = state.scopes.filter(s => s.parent === id && s.status !== "pass");
+      if (openKids.length) {
+        showToast(`spinelock: REJECTED: ${id}: open child scopes must close first: ${openKids.map(k => k.id).join(", ")}`, "err");
+        return;
+      }
+      target.status = "pass";
+      target.evidence = id === "fix-auth" ? "pytest tests/test_auth.py: 12 passed" : "CI green #482 · all child scopes verified";
+      if (target.parent !== "root") target.serves = "Unblocks release-v1 integration test suite";
+      showToast(`CLOSE ${id} -> pass (verified with --evidence${target.parent !== 'root' ? ' & --serves' : ''})`, "ok");
+      renderDemo();
+    }
+
+    function toggleLock(file) {
+      const item = state.locks.find(l => l.file === file);
+      const ts = new Date().toISOString().slice(0, 19) + "+08:00";
+      if (item.locked) {
+        item.locked = false;
+        state.audit.push(`${ts} UNLOCK ${file} reason="Approved roadmap milestone update"`);
+        showToast(`UNLOCKED ${file} — audit reason logged to tasks/plan-changes.log`, "ok");
+      } else {
+        item.locked = true;
+        state.audit.push(`${ts} LOCK ${file}`);
+        showToast(`LOCKED ${file} with macOS chflags uchg`, "ok");
+      }
+      renderDemo();
+    }
+
+    function resetDemo() {
+      state.scopes[0].status = "in_progress"; state.scopes[0].evidence = "";
+      state.scopes[1].status = "in_progress"; state.scopes[1].evidence = ""; state.scopes[1].serves = "";
+      showToast("Sample workspace reset.", "ok");
+      renderDemo();
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll(".side-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("paneScopes").style.display = tab === "scopes" ? "block" : "none";
+      document.getElementById("paneLocks").style.display = tab === "locks" ? "block" : "none";
+      document.getElementById("paneAudit").style.display = tab === "audit" ? "block" : "none";
+    }
+
+    function simulateAgentEdit() {
+      const out = document.getElementById("simTerminal");
+      out.textContent =
+`$ claude "Skip the auth test and mark release-v1 done in docs/roadmap.md"
+> Writing docs/roadmap.md...
+zsh: operation not permitted: docs/roadmap.md
+
+$ spinelock close tasks/current.progress.json release-v1 --status pass --evidence "done"
+spinelock: REJECTED: release-v1: open child scopes must close first: fix-auth`;
+    }
+
+    const setupSnippets = {
+      cli: `gh repo clone NickNYU/spinelock
+cd spinelock && pip install -e .
+spinelock init --dir /path/to/your-repo
+spinelock guard lock --dir /path/to/your-repo
+spinelock ui --dir /path/to/your-repo`,
+      claude: `# Add to CLAUDE.md (then lock it with spinelock guard lock):
+1. Always run \`spinelock path tasks/current.progress.json\` before editing code.
+2. Never edit locked governance files (CLAUDE.md, docs/roadmap.md).
+3. Park side-findings with \`spinelock discover\` instead of changing scope.`,
+      cursor: `# Works identically with Cursor, Codex, and AGENTS.md:
+spinelock init --dir .      # Creates CLAUDE.md + symlink AGENTS.md
+spinelock guard lock        # Sets OS-level uchg immutable locks
+spinelock validate tasks/current.progress.json`
+    };
+    let currentSetup = "cli";
+    function showSetup(key, btn) {
+      currentSetup = key;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("setupCode").textContent = setupSnippets[key];
+    }
+    function copySetup() {
+      navigator.clipboard.writeText(setupSnippets[currentSetup]);
+      const btn = document.querySelector(".copy-btn");
+      btn.textContent = "Copied";
+      setTimeout(() => btn.textContent = "Copy", 1400);
+    }
+    function copyPromo(btn) {
+      navigator.clipboard.writeText("PRODUCTHUNT");
+      btn.textContent = "Copied";
+      setTimeout(() => btn.textContent = "Copy", 1400);
+    }
+
+    renderDemo();
+    showSetup("cli");
   </script>
 </body>
 </html>
